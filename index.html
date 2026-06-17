@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>七夕スライドパズル -五つ星の試練-</title>
+    <style>
+        /* 基本設定 */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b132b;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: calc(100vw * 16 / 9);
+            max-width: 450px;
+            max-height: 800px;
+            background-color: #0b1d3a;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .active {
+            display: block;
+        }
+
+        /* --- スタート画面 --- */
+        #start-screen {
+            background-image: url('start_bg.png');
+        }
+
+        #start-button {
+            position: absolute;
+            bottom: 12%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60%;
+            height: 60px;
+            background-color: #f7b05b;
+            border: 4px solid #ffffff;
+            border-radius: 8px;
+            color: #0b132b;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #c67a26;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #start-button:active {
+            margin-bottom: -6px;
+            box-shadow: none;
+        }
+
+        /* --- プレイ画面 --- */
+        #play-screen {
+            background: linear-gradient(to bottom, #0b132b, #1c2541);
+        }
+
+        #header-ui {
+            height: 15%;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            font-size: 18px;
+            text-shadow: 2px 2px #000;
+        }
+
+        #level-display {
+            color: #ffea00;
+            font-weight: bold;
+        }
+
+        #board-container {
+            width: 90%;
+            height: 70%;
+            margin: 0 auto;
+            position: relative;
+            background: rgba(255,255,255,0.05);
+            border: 4px solid #48cae4;
+            box-sizing: border-box;
+        }
+
+        .block {
+            position: absolute;
+            box-sizing: border-box;
+            border: 2px solid #0b132b;
+            border-radius: 6px;
+            transition: left 0.1s ease, top 0.1s ease;
+            touch-action: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .player-block {
+            background-image: url('player.png');
+            background-size: 100% 100%;
+            border: 3px solid #ffea00;
+            z-index: 10;
+        }
+
+        .star-block {
+            background: linear-gradient(135deg, #4cc9f0, #4895ef);
+            color: #fff;
+            font-size: 24px;
+            box-shadow: inset 0 0 10px rgba(255,255,255,0.5);
+        }
+        .block-1x1 { background: #7209b7; }
+        .block-1x2 { background: #3f37c9; }
+        .block-2x1 { background: #4cc9f0; }
+
+        #exit-marker {
+            position: absolute;
+            bottom: -4px;
+            left: 25%;
+            width: 50%;
+            height: 10px;
+            background-color: #ff477e;
+            z-index: 5;
+            box-shadow: 0 0 10px #ff477e;
+        }
+
+        /* --- クリア画面 --- */
+        #clear-screen {
+            background-image: url('clear_bg.png');
+        }
+        
+        #clear-message {
+            position: absolute;
+            top: 30%;
+            width: 100%;
+            text-align: center;
+            font-size: 28px;
+            color: #ffea00;
+            text-shadow: 3px 3px #000;
+            font-weight: bold;
+        }
+
+        #next-button {
+            position: absolute;
+            bottom: 15%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60%;
+            height: 60px;
+            font-size: 20px;
+            font-weight: bold;
+            background-color: #4bc0c0;
+            border: 3px solid #fff;
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #2a8a8a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #next-button:active {
+            margin-bottom: -6px;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen" class="screen active">
+        <div id="start-button">【START】</div>
+    </div>
+
+    <div id="play-screen" class="screen">
+        <div id="header-ui">
+            <div id="level-display">LEVEL 1</div>
+            <div>MOVES: <span id="move-count">0</span></div>
+        </div>
+        <div id="board-container">
+            <div id="board"></div>
+            <div id="exit-marker"></div>
+        </div>
+    </div>
+
+    <div id="clear-screen" class="screen">
+        <div id="clear-message">LEVEL CLEAR!</div>
+        <div id="next-button">つぎのレベルへ</div>
+    </div>
+</div>
+
+<script>
+    const COLS = 4;
+    const ROWS = 5;
+    let cellWidth, cellHeight;
+    let moves = 0;
+    let currentLevel = 1;
+    const MAX_LEVEL = 5;
+
+    // 全5段階のレベルデータ（だんだん隙間が減り、難しくなります）
+    const levels = {
+        1: [ // 超かんたん（お試し：最短約5手）
+            { id: 'player', w: 2, h: 2, x: 1, y: 0, type: 'player' },
+            { id: 's1', w: 1, h: 1, x: 1, y: 2, type: 'star' },
+            { id: 's2', w: 1, h: 1, x: 2, y: 2, type: 'star' }
+        ],
+        2: [ // かんたん（前回の配置：最短約10手）
+            { id: 'player', w: 2, h: 2, x: 1, y: 0, type: 'player' },
+            { id: 'm1', w: 1, h: 2, x: 0, y: 2, type: 'star' },
+            { id: 'm2', w: 1, h: 2, x: 3, y: 2, type: 'star' },
+            { id: 'm5', w: 2, h: 1, x: 1, y: 2, type: 'star' },
+            { id: 's1', w: 1, h: 1, x: 1, y: 3, type: 'star' },
+            { id: 's2', w: 1, h: 1, x: 2, y: 3, type: 'star' }
+        ],
+        3: [ // ふつう（中難度：最短約25手）
+            { id: 'player', w: 2, h: 2, x: 1, y: 0, type: 'player' },
+            { id: 'm1', w: 1, h: 2, x: 0, y: 0, type: 'star' },
+            { id: 'm2', w: 1, h: 2, x: 3, y: 0, type: 'star' },
+            { id: 'm5', w: 2, h: 1, x: 1, y: 2, type: 'star' },
+            { id: 's1', w: 1, h: 1, x: 0, y: 2, type: 'star' },
+            { id: 's2', w: 1, h: 1, x: 3, y: 2, type: 'star' },
+            { id: 's3', w: 1, h: 1, x: 1, y: 3, type: 'star' },
+            { id: 's4', w: 1, h: 1, x: 2, y: 3, type: 'star' }
+        ],
+        4: [ // やや難（高難度：最短約45手）
+            { id: 'player', w: 2, h: 2, x: 1, y: 0, type: 'player' },
+            { id: 'm1', w: 1, h: 2, x: 0, y: 0, type: 'star' },
+            { id: 'm2', w: 1, h: 2, x: 3, y: 0, type: 'star' },
+            { id: 'm3', w: 1, h: 2, x: 0, y: 2, type: 'star' },
+            { id: 'm4', w: 1, h: 2, x: 3, y: 2, type: 'star' },
+            { id: 'm5', w: 2, h: 1, x: 1, y: 2, type: 'star' },
+            { id: 's1', w: 1, h: 1, x: 1, y: 3, type: 'star' },
+            { id: 's2', w: 1, h: 1, x: 2, y: 3, type: 'star' }
+        ],
+        5: [ // 伝説の「箱入り娘」配置（超難関：最短81手）
+            { id: 'player', w: 2, h: 2, x: 1, y: 0, type: 'player' },
+            { id: 'm1', w: 1, h: 2, x: 0, y: 0, type: 'star' },
+            { id: 'm2', w: 1, h: 2, x: 3, y: 0, type: 'star' },
+            { id: 'm3', w: 1, h: 2, x: 0, y: 2, type: 'star' },
+            { id: 'm4', w: 1, h: 2, x: 3, y: 2, type: 'star' },
+            { id: 'm5', w: 2, h: 1, x: 1, y: 2, type: 'star' },
+            { id: 's1', w: 1, h: 1, x: 1, y: 3, type: 'star' },
+            { id: 's2', w: 1, h: 1, x: 2, y: 3, type: 'star' },
+            { id: 's3', w: 1, h: 1, x: 0, y: 4, type: 'star' },
+            { id: 's4', w: 1, h: 1, x: 3, y: 4, type: 'star' }
+        ]
+    };
+
+    let blocks = [];
+
+    // スタートボタン
+    document.getElementById('start-button').addEventListener('click', () => {
+        currentLevel = 1;
+        changeScreen('play-screen');
+        initGame();
+    });
+
+    // 次のレベルへ / 戻る ボタン
+    document.getElementById('next-button').addEventListener('click', () => {
+        if (currentLevel < MAX_LEVEL) {
+            currentLevel++;
+            changeScreen('play-screen');
+            initGame();
+        } else {
+            // 全レベルクリアしたら最初に戻る
+            changeScreen('start-screen');
+        }
+    });
+
+    function changeScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function initGame() {
+        moves = 0;
+        document.getElementById('move-count').innerText = moves;
+        document.getElementById('level-display').innerText = `LEVEL ${currentLevel}`;
+        
+        // 現在のレベルのデータを読み込む
+        blocks = JSON.parse(JSON.stringify(levels[currentLevel]));
+        
+        const container = document.getElementById('board-container');
+        cellWidth = container.clientWidth / COLS;
+        cellHeight = container.clientHeight / ROWS;
+
+        renderBoard();
+    }
+
+    function renderBoard() {
+        const board = document.getElementById('board');
+        board.innerHTML = '';
+
+        blocks.forEach(b => {
+            const div = document.createElement('div');
+            div.classList.add('block');
+            
+            if (b.type === 'player') {
+                div.classList.add('player-block');
+            } else {
+                div.classList.add('star-block', `block-${b.w}x${b.h}`);
+                div.innerText = '★';
+            }
+
+            div.style.width = `${b.w * cellWidth}px`;
+            div.style.height = `${b.h * cellHeight}px`;
+            div.style.left = `${b.x * cellWidth}px`;
+            div.style.top = `${b.y * cellHeight}px`;
+
+            setupDrag(div, b);
+            board.appendChild(div);
+        });
+    }
+
+    function setupDrag(element, blockData) {
+        let startX, startY;
+
+        element.addEventListener('touchstart', (e) => {
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+        }, { passive: true });
+
+        element.addEventListener('touchend', (e) => {
+            if (!startX || !startY) return;
+
+            let diffX = e.changedTouches[0].clientX - startX;
+            let diffY = e.changedTouches[0].clientY - startY;
+
+            let dirX = 0, dirY = 0;
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                dirX = diffX > 30 ? 1 : (diffX < -30 ? -1 : 0);
+            } else {
+                dirY = diffY > 30 ? 1 : (diffY < -30 ? -1 : 0);
+            }
+
+            if (dirX !== 0 || dirY !== 0) {
+                tryMove(blockData, dirX, dirY);
+            }
+
+            startX = null;
+            startY = null;
+        }, { passive: true });
+    }
+
+    function tryMove(block, dx, dy) {
+        let nextX = block.x + dx;
+        let nextY = block.y + dy;
+
+        if (nextX < 0 || nextX + block.w > COLS || nextY < 0 || nextY + block.h > ROWS) {
+            // 脱出判定
+            if (block.id === 'player' && nextX === 1 && nextY === 4) {
+                block.y = nextY;
+                moves++;
+                renderBoard();
+                setTimeout(() => triggerWin(), 300);
+                return;
+            }
+            return;
+        }
+
+        let canMove = true;
+        blocks.forEach(other => {
+            if (other.id === block.id) return;
+            if (nextX < other.x + other.w && nextX + block.w > other.x && nextY < other.y + other.h && nextY + block.h > other.y) {
+                canMove = false;
+            }
+        });
+
+        if (canMove) {
+            block.x = nextX;
+            block.y = nextY;
+            moves++;
+            document.getElementById('move-count').innerText = moves;
+            renderBoard();
+        }
+    }
+
+    // クリア時の演出処理
+    function triggerWin() {
+        const msg = document.getElementById('clear-message');
+        const btn = document.getElementById('next-button');
+        
+        if (currentLevel < MAX_LEVEL) {
+            msg.innerText = `LEVEL ${currentLevel} CLEAR!`;
+            btn.innerText = "つぎのレベルへ";
+        } else {
+            msg.innerText = "🎉 全レベル制覇！おめでとう！ 🎉";
+            btn.innerText = "タイトルへもどる";
+        }
+        changeScreen('clear-screen');
+    }
+</script>
+
+</body>
+</html>
